@@ -1,0 +1,210 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yard Force 400Ri",
+        "description": "Come deve raggiungere il robot Home Assistant? Il README spiega tutti e due i modi.",
+        "menu_options": {
+          "local": "Locale, direttamente con il robot (serve una regola sul router)",
+          "cloud": "Tramite il cloud del produttore (serve un codice di accesso)"
+        }
+      },
+      "cloud": {
+        "title": "Yard Force 400Ri",
+        "description": "I comandi Avvia, Stop e Home arrivano davvero al robot. L'avvio sovrascrive la programmazione impostata nell'app.",
+        "data": {
+          "robot_id": "Identificativo robot",
+          "login": "Codice di accesso",
+          "host": "Server",
+          "port": "Porta"
+        },
+        "data_description": {
+          "robot_id": "6 byte, 12 caratteri esadecimali. Il README spiega come trovarlo.",
+          "login": "Il messaggio di accesso completo, che inizia con 55aa. Tienilo segreto."
+        }
+      },
+      "local": {
+        "title": "Collegamento locale",
+        "description": "Prima di continuare, aggiungi al router le regole descritte nel README.",
+        "data": {
+          "address": "Indirizzo di Home Assistant",
+          "relay": "Mantieni funzionante l'app CloudHawk"
+        },
+        "data_description": {
+          "address": "L'indirizzo a cui si collegherà il robot.",
+          "relay": "Inoltra i messaggi al cloud e viceversa."
+        }
+      },
+      "not_found": {
+        "title": "Nessun robot trovato",
+        "description": "In 10 minuti nessun robot ha contattato Home Assistant. Controlla le regole sul router, spegni e riaccendi il robot e riprova."
+      },
+      "found": {
+        "title": "Robot trovato",
+        "description": "ID del robot: {robot_id}\n\nDi solito è l'indirizzo MAC Wi-Fi del robot. È il tuo? Con un extender Wi-Fi il router può mostrare una prima metà diversa."
+      }
+    },
+    "error": {
+      "invalid_id": "Servono 6 byte, cioè 12 caratteri esadecimali",
+      "invalid_login": "Codice non valido: copialo per intero",
+      "login_refused": "Il server ha rifiutato il codice di accesso",
+      "cannot_connect": "Il server non risponde",
+      "invalid_address": "Indirizzo IPv4 non valido"
+    },
+    "abort": {
+      "already_configured": "Questo robot è già configurato",
+      "port_in_use": "La porta TCP 33471 è già in uso su Home Assistant. Il collegamento locale può servire un solo robot alla volta."
+    },
+    "progress": {
+      "wait": "Spegni e riaccendi il robot, poi aspetta qui. Possono servire un paio di minuti.\n\nIl router deve inviare a {address} i collegamenti del robot verso 3.71.207.167, porta 33471."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "Stato",
+        "state": {
+          "running": "In partenza",
+          "returning_home": "Rientro alla base",
+          "outside_boundary": "Fuori dal perimetro",
+          "no_signal": "Nessun segnale dal filo",
+          "lifted": "Sollevato",
+          "tilted": "Inclinato",
+          "stuck": "Bloccato",
+          "low_battery": "Batteria scarica",
+          "waiting": "In attesa",
+          "spare_time": "Tempo libero",
+          "close_cover": "Chiudere il coperchio",
+          "charging": "In carica",
+          "cutting": "Taglio",
+          "trapped": "Intrappolato",
+          "standby": "Standby",
+          "manual_operation": "Intervento manuale",
+          "turned_over": "Capovolto",
+          "m1_brake": "Freno motore 1",
+          "m2_brake": "Freno motore 2",
+          "high_temperature": "Temperatura alta",
+          "instant_mowing": "Taglio immediato",
+          "pause_mode": "Pausa",
+          "unknown_code": "Codice sconosciuto"
+        }
+      },
+      "battery": {
+        "name": "Batteria"
+      },
+      "voltage": {
+        "name": "Tensione batteria"
+      },
+      "work_hours": {
+        "name": "Ore di lavoro"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_mow_start": {
+        "name": "Inizio ultimo taglio"
+      },
+      "last_mow_end": {
+        "name": "Fine ultimo taglio"
+      },
+      "last_error": {
+        "name": "Ultimo errore",
+        "state": {
+          "low_battery": "Batteria scarica",
+          "no_signal": "Nessun segnale dal filo",
+          "outside_boundary": "Fuori dal perimetro",
+          "stuck": "Bloccato",
+          "tilted": "Inclinato",
+          "lifted": "Sollevato",
+          "m1_brake": "Freno motore 1",
+          "m2_brake": "Freno motore 2",
+          "turned_over": "Capovolto",
+          "trapped": "Intrappolato",
+          "unknown_code": "Codice sconosciuto"
+        }
+      },
+      "last_error_at": {
+        "name": "Ora ultimo errore"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "In carica"
+      },
+      "window": {
+        "name": "Taglio in corso"
+      }
+    },
+    "switch": {
+      "start_allowed": {
+        "name": "Consenti avvio"
+      },
+      "rain_sensor": {
+        "name": "Sensore pioggia del robot"
+      },
+      "edge_cut": {
+        "name": "Taglio del bordo alla partenza"
+      }
+    },
+    "number": {
+      "mowing_time": {
+        "name": "Durata taglio"
+      }
+    }
+  },
+  "exceptions": {
+    "start_not_allowed": {
+      "message": "Avvio bloccato: accendi prima 'Consenti avvio'"
+    },
+    "too_late": {
+      "message": "Troppo vicino a mezzanotte: avvia domani"
+    },
+    "schedule_mismatch": {
+      "message": "Il robot non ha memorizzato la fascia oraria: avvio annullato"
+    },
+    "not_confirmed": {
+      "message": "Nessuna conferma dal robot: il comando potrebbe essere arrivato, controlla lo stato prima di riprovare"
+    },
+    "not_connected": {
+      "message": "Robot non collegato: comando non inviato"
+    },
+    "setting_mismatch": {
+      "message": "Il robot non ha salvato l'impostazione: non è cambiato nulla"
+    }
+  },
+  "issues": {
+    "window_not_cleared": {
+      "title": "Fascia oraria ancora presente nel robot",
+      "description": "La fascia oraria scritta da Home Assistant non risulta cancellata dal robot. Home Assistant riprova da solo. Se l'avviso resta, svuota la programmazione dall'app CloudHawk, altrimenti il robot può ripartire da solo la settimana prossima."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Collegamento",
+        "description": "Il collegamento locale funziona senza il cloud del produttore, ma serve una regola sul router. Leggi il README prima di sceglierlo.",
+        "data": {
+          "connection": "Collegati tramite",
+          "relay": "Mantieni funzionante l'app CloudHawk",
+          "address": "Indirizzo di Home Assistant"
+        },
+        "data_description": {
+          "relay": "Solo per il collegamento locale. Inoltra i messaggi al cloud e viceversa.",
+          "address": "Solo per il collegamento locale. Lascia vuoto per rilevarlo."
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Indirizzo IPv4 non valido",
+      "no_login": "Per il cloud serve il codice di accesso: rimuovi l'integrazione e aggiungila di nuovo tramite il cloud"
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "cloud": "Cloud del produttore",
+        "local": "Locale, direttamente con il robot"
+      }
+    }
+  }
+}

@@ -1,0 +1,415 @@
+# Example rules for the Yard Force 400Ri integration.
+#
+# Replace these names with your own entities (find and replace):
+#   sensor.my_rain_rate         rain rate, mm/h
+#   sensor.my_total_rain        rain counter, mm
+#   sensor.my_humidity          outdoor humidity, %
+#   sensor.my_temperature       outdoor temperature, °C
+#   sensor.my_dew_point         dew point, °C
+#   switch.my_irrigation_1, switch.my_irrigation_2
+#   sensor.my_soil_moisture_1, sensor.my_soil_moisture_2
+#   notify.my_phone             e.g. notify.mobile_app_<your phone>
+# All of them are optional: leave the names of what you do not have as they
+# are, and that check is skipped. sensor.mower_verdict lists the skipped
+# checks in its "skipped_checks" attribute: look there for typing mistakes.
+#
+# After the first restart run script.mower_set_defaults once.
+# To remove everything: delete this file and restart Home Assistant.
+
+input_boolean:
+  mower_automatic: {name: Mower automatic mowing, icon: mdi:robot-mower}
+  mower_mon: {name: Mower Monday, icon: mdi:calendar}
+  mower_tue: {name: Mower Tuesday, icon: mdi:calendar}
+  mower_wed: {name: Mower Wednesday, icon: mdi:calendar}
+  mower_thu: {name: Mower Thursday, icon: mdi:calendar}
+  mower_fri: {name: Mower Friday, icon: mdi:calendar}
+  mower_sat: {name: Mower Saturday, icon: mdi:calendar}
+  mower_sun: {name: Mower Sunday, icon: mdi:calendar}
+  mower_catch_up: {name: Mower catch up the next day, icon: mdi:calendar-refresh}
+  mower_catch_up_pending: {name: Mower catch-up pending, icon: mdi:calendar-alert}
+
+input_datetime:
+  mower_start_from: {name: Mower start from, has_time: true, has_date: false}
+  mower_start_until: {name: Mower start until, has_time: true, has_date: false}
+  mower_home_by: {name: Mower home by, has_time: true, has_date: false}
+  mower_last_rain: {name: Mower last rain, has_time: true, has_date: true}
+  mower_last_irrigation: {name: Mower last irrigation, has_time: true, has_date: true}
+  mower_last_mowing: {name: Mower last mowing, has_time: true, has_date: true}
+
+input_number:
+  mower_heavy_rain: {name: Mower heavy rain from, min: 0.5, max: 20, step: 0.5, unit_of_measurement: mm, icon: mdi:weather-pouring}
+  mower_wait_light: {name: Mower wait after light rain, min: 0, max: 48, step: 1, unit_of_measurement: h, icon: mdi:timer-sand}
+  mower_wait_heavy: {name: Mower wait after heavy rain, min: 0, max: 96, step: 1, unit_of_measurement: h, icon: mdi:timer-sand}
+  mower_wait_irrigation: {name: Mower wait after irrigation, min: 0, max: 48, step: 1, unit_of_measurement: h, icon: mdi:sprinkler-variant}
+  mower_max_humidity: {name: Mower maximum air humidity, min: 40, max: 100, step: 1, unit_of_measurement: "%", icon: mdi:water-percent}
+  mower_dew_margin: {name: Mower minimum distance from dew point, min: 0, max: 15, step: 0.5, unit_of_measurement: °C, icon: mdi:thermometer-water}
+  mower_max_soil: {name: Mower maximum soil moisture (100 = not used), min: 10, max: 100, step: 1, unit_of_measurement: "%", icon: mdi:sprout}
+  mower_return_minutes: {name: Mower alert if not home after, min: 10, max: 120, step: 5, unit_of_measurement: min, icon: mdi:home-alert}
+  mower_rain_gauge: {name: Mower rain gauge last reading, min: 0, max: 100000, step: 0.1, unit_of_measurement: mm, mode: box}
+  mower_rain_amount: {name: Mower last rain amount, min: 0, max: 1000, step: 0.1, unit_of_measurement: mm, mode: box}
+
+template:
+  - sensor:
+      - name: Mower verdict
+        unique_id: mower_verdict
+        icon: mdi:grass
+        state: >-
+          {% set ns = namespace(b=[]) %}
+          {% set mower = states('lawn_mower.yard_force_400ri') %}
+          {% set rain = 'sensor.my_rain_rate' %}
+          {% set hum = 'sensor.my_humidity' %}
+          {% set temp = 'sensor.my_temperature' %}
+          {% set dew = 'sensor.my_dew_point' %}
+          {% set gauge = 'sensor.my_total_rain' %}
+          {# a sensor that does not exist is skipped, one that stops working blocks the start #}
+          {% if states[rain] is not none %}
+            {% if not is_number(states(rain)) %}{% set ns.b = ns.b + ['rain sensor not available'] %}
+            {% elif states(rain)|float > 0 %}{% set ns.b = ns.b + ['it is raining'] %}{% endif %}
+          {% endif %}
+          {% if states[gauge] is not none and not is_number(states(gauge)) %}
+            {% set ns.b = ns.b + ['rain counter not available'] %}
+          {% endif %}
+          {% if states[hum] is not none %}
+            {% if not is_number(states(hum)) %}{% set ns.b = ns.b + ['humidity sensor not available'] %}
+            {% elif states(hum)|float > states('input_number.mower_max_humidity')|float(75) %}
+              {% set ns.b = ns.b + ['humid air ' ~ states(hum)|float|round(0)|int ~ '%'] %}{% endif %}
+          {% endif %}
+          {% if states[temp] is not none and states[dew] is not none %}
+            {% if not (is_number(states(temp)) and is_number(states(dew))) %}
+              {% set ns.b = ns.b + ['temperature or dew point not available'] %}
+            {% else %}
+              {% set gap = states(temp)|float - states(dew)|float %}
+              {% if gap < states('input_number.mower_dew_margin')|float(4) %}
+                {% set ns.b = ns.b + ['close to the dew point, ' ~ gap|round(1) ~ ' °C'] %}{% endif %}
+            {% endif %}
+          {% endif %}
+          {% set mm = states('input_number.mower_rain_amount')|float(0) %}
+          {# without a rain counter the amount is unknown: wait as after heavy rain #}
+          {% set heavy = states[gauge] is none or mm >= states('input_number.mower_heavy_rain')|float(2) %}
+          {% set wait = states('input_number.mower_wait_' ~ ('heavy' if heavy else 'light'))|float(24) %}
+          {% set p = states('input_datetime.mower_last_rain')|as_datetime(none) %}
+          {% if p is not none and mm > 0 %}
+            {% set left = wait - (now() - p|as_local).total_seconds() / 3600 %}
+            {% if left > 0 %}{% set ns.b = ns.b + ['it rained' ~ (' ' ~ mm|round(1) ~ ' mm' if states[gauge] is not none else '') ~ ', ' ~ left|round(0,'ceil')|int ~ ' h to wait'] %}{% endif %}
+          {% endif %}
+          {% if is_state('switch.my_irrigation_1','on') or is_state('switch.my_irrigation_2','on') %}
+            {% set ns.b = ns.b + ['irrigation running'] %}
+          {% else %}
+            {% set i = states('input_datetime.mower_last_irrigation')|as_datetime(none) %}
+            {% if i is not none %}
+              {% set left = states('input_number.mower_wait_irrigation')|float(6) - (now() - i|as_local).total_seconds() / 3600 %}
+              {% if left > 0 %}{% set ns.b = ns.b + ['just irrigated, ' ~ left|round(0,'ceil')|int ~ ' h to wait'] %}{% endif %}
+            {% endif %}
+          {% endif %}
+          {% set tmax = states('input_number.mower_max_soil')|float(100) %}
+          {% for soil in ['sensor.my_soil_moisture_1', 'sensor.my_soil_moisture_2'] if tmax < 100 %}
+            {% set t = states(soil) %}
+            {% if t|is_number and t|float > tmax %}{% set ns.b = ns.b + ['soil sensor ' ~ loop.index ~ ' at ' ~ t|float|round(0)|int ~ '%'] %}{% endif %}
+          {% endfor %}
+          {% if mower in ['unavailable','unknown'] %}{% set ns.b = ns.b + ['mower not connected'] %}
+          {% elif mower != 'docked' %}{% set ns.b = ns.b + ['mower not docked'] %}{% endif %}
+          {{ ('No: ' ~ ns.b|join('; '))[:250] if ns.b else 'OK to mow' }}
+        attributes:
+          skipped_checks: >-
+            {% set ns = namespace(l=[]) %}
+            {% for name, id in [
+                ('rain now', 'sensor.my_rain_rate'),
+                ('amount of rain', 'sensor.my_total_rain'),
+                ('humidity', 'sensor.my_humidity'),
+                ('dew (temperature)', 'sensor.my_temperature'),
+                ('dew (dew point)', 'sensor.my_dew_point'),
+                ('irrigation 1', 'switch.my_irrigation_1'),
+                ('irrigation 2', 'switch.my_irrigation_2'),
+                ('soil 1', 'sensor.my_soil_moisture_1'),
+                ('soil 2', 'sensor.my_soil_moisture_2'),
+              ] if states(id) == 'unknown' and states[id] is none %}
+              {% set ns.l = ns.l + [name] %}
+            {% endfor %}
+            {{ ns.l | join(', ') or 'none' }}
+      - name: Mower today
+        unique_id: mower_today
+        icon: mdi:calendar-check
+        state: >-
+          {% set g = ['mon','tue','wed','thu','fri','sat','sun'][now().weekday()] %}
+          {% set u = states('input_datetime.mower_last_mowing')|as_datetime(none) %}
+          {% if u is not none and (u|as_local).date() == now().date() %}Done
+          {% elif is_state('input_boolean.mower_' ~ g, 'on') %}Scheduled
+          {% elif is_state('input_boolean.mower_catch_up','on') and is_state('input_boolean.mower_catch_up_pending','on') %}Catch-up
+          {% else %}Rest{% endif %}
+
+automation:
+  - id: mower_remember_rain
+    alias: Mower - remember rain
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.my_total_rain
+      - trigger: homeassistant
+        event: start
+    conditions: "{{ states('sensor.my_total_rain')|is_number }}"
+    actions:
+      - variables:
+          total: "{{ states('sensor.my_total_rain')|float }}"
+          fallen: "{{ (total - states('input_number.mower_rain_gauge')|float(0))|round(1) }}"
+          previous: "{{ states('input_datetime.mower_last_rain')|as_datetime(none) }}"
+          same_rain: "{{ previous is not none and (now() - previous|as_datetime|as_local).total_seconds() < 21600 }}"
+      # a jump over 200 mm is the first reading, a negative one is a gauge reset
+      - if: "{{ 0 < fallen < 200 }}"
+        then:
+          - action: input_number.set_value
+            target: {entity_id: input_number.mower_rain_amount}
+            data:
+              value: "{{ [(states('input_number.mower_rain_amount')|float(0) if same_rain else 0) + fallen, 1000]|min|round(1) }}"
+          - action: input_datetime.set_datetime
+            target: {entity_id: input_datetime.mower_last_rain}
+            data: {datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_rain_gauge}
+        data: {value: "{{ total }}"}
+
+  - id: mower_remember_rain_without_counter
+    alias: Mower - remember rain without a counter
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.my_rain_rate
+    conditions:
+      - "{{ states['sensor.my_total_rain'] is none }}"
+      - >-
+        {{ trigger.to_state is not none and trigger.from_state is not none
+           and (trigger.to_state.state|float(0) > 0 or trigger.from_state.state|float(0) > 0) }}
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_rain_amount}
+        data: {value: 1}
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_last_rain}
+        data: {datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"}
+
+  - id: mower_remember_irrigation
+    alias: Mower - remember irrigation
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: [switch.my_irrigation_1, switch.my_irrigation_2]
+        to: "on"
+      - trigger: state
+        entity_id: [switch.my_irrigation_1, switch.my_irrigation_2]
+        from: "on"
+    actions:
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_last_irrigation}
+        data: {datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"}
+
+  - id: mower_remember_mowing
+    alias: Mower - remember mowing
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.yard_force_400ri_mowing_window
+        from: "off"
+        to: "on"
+    actions:
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_last_mowing}
+        data: {datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"}
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.mower_catch_up_pending}
+
+  - id: mower_automatic_start
+    alias: Mower - automatic start
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: /5
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_automatic
+        state: "on"
+      - condition: time
+        after: input_datetime.mower_start_from
+        before: input_datetime.mower_start_until
+      - condition: state
+        entity_id: sensor.mower_today
+        state: [Scheduled, Catch-up]
+      - condition: state
+        entity_id: sensor.mower_verdict
+        state: OK to mow
+    actions:
+      # recorded first: a failed start is not retried every 5 minutes
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_last_mowing}
+        data: {datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"}
+      - action: switch.turn_on
+        target: {entity_id: switch.yard_force_400ri_allow_start}
+      - action: lawn_mower.start_mowing
+        target: {entity_id: lawn_mower.yard_force_400ri}
+        continue_on_error: true
+      - action: switch.turn_off
+        target: {entity_id: switch.yard_force_400ri_allow_start}
+      - wait_template: "{{ is_state('lawn_mower.yard_force_400ri','mowing') }}"
+        timeout: "00:02:00"
+      - action: notify.my_phone
+        data:
+          title: Mower
+          message: >-
+            {{ 'Mowing started.' if wait.completed else 'It should have started but does not seem to be mowing: check the mower.' }}
+          data: {tag: mower, channel: Mower}
+
+  - id: mower_skipped
+    alias: Mower - skipped
+    triggers:
+      - trigger: time
+        at: input_datetime.mower_start_until
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_automatic
+        state: "on"
+    actions:
+      - delay: "00:01:00"
+      - condition: state
+        entity_id: sensor.mower_today
+        state: [Scheduled, Catch-up]
+      - action: input_boolean.turn_{{ 'on' if is_state('input_boolean.mower_catch_up','on') else 'off' }}
+        target: {entity_id: input_boolean.mower_catch_up_pending}
+      - action: notify.my_phone
+        data:
+          title: Mower - mowing skipped
+          message: >-
+            {{ states('sensor.mower_verdict')|replace('No: ','') if not is_state('sensor.mower_verdict','OK to mow') else 'Conditions became good too late' }}.
+            {{ 'Trying again tomorrow.' if is_state('input_boolean.mower_catch_up','on') else '' }}
+          data: {tag: mower, channel: Mower}
+
+  - id: mower_rain_return
+    alias: Mower - return when it rains
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.my_rain_rate
+        above: 0
+      - trigger: state
+        entity_id: lawn_mower.yard_force_400ri
+        to: mowing
+        for: "00:01:00"
+    conditions:
+      - "{{ states('sensor.my_rain_rate')|float(0) > 0 }}"
+      # also while charging: with the window open it could go out again
+      - "{{ is_state('binary_sensor.yard_force_400ri_mowing_window','on') or is_state('lawn_mower.yard_force_400ri','mowing') }}"
+    actions:
+      - action: lawn_mower.dock
+        target: {entity_id: lawn_mower.yard_force_400ri}
+        continue_on_error: true
+      - action: notify.my_phone
+        data:
+          title: Mower
+          message: It is raining, the mower was called back. It will not start again today.
+          data: {tag: mower, channel: Mower}
+
+  - id: mower_evening_return
+    alias: Mower - evening return
+    triggers:
+      - trigger: time
+        at: input_datetime.mower_home_by
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.yard_force_400ri_mowing_window
+        state: "on"
+    actions:
+      - action: lawn_mower.dock
+        target: {entity_id: lawn_mower.yard_force_400ri}
+
+  - id: mower_problem
+    alias: Mower - problem
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.yard_force_400ri_state
+        to: [outside_boundary, no_signal, lifted, tilted, stuck, trapped, manual_operation, turned_over, m1_brake, m2_brake, high_temperature, close_cover]
+    actions:
+      - action: notify.my_phone
+        data:
+          title: Mower needs attention
+          message: >-
+            {{ {'outside_boundary':'Outside the boundary','no_signal':'No signal from the boundary wire','lifted':'Lifted','tilted':'Tilted','stuck':'Stuck','trapped':'Trapped','manual_operation':'Asks for manual operation','turned_over':'Turned over','m1_brake':'Motor 1 stopped','m2_brake':'Motor 2 stopped','high_temperature':'Temperature too high','close_cover':'The cover is open'}.get(trigger.to_state.state, trigger.to_state.state) }}.
+          data: {tag: mower_problem, channel: Mower problems, ttl: 0, priority: high}
+
+  - id: mower_not_home
+    alias: Mower - not home
+    triggers:
+      - trigger: state
+        entity_id: lawn_mower.yard_force_400ri
+        to: returning
+        for: {minutes: "{{ states('input_number.mower_return_minutes')|int(30) }}"}
+      - trigger: state
+        entity_id: binary_sensor.yard_force_400ri_mowing_window
+        from: "on"
+        to: "off"
+        for: {minutes: "{{ states('input_number.mower_return_minutes')|int(30) }}"}
+      - trigger: state
+        entity_id: lawn_mower.yard_force_400ri
+        to: unavailable
+        for: "00:15:00"
+    conditions:
+      - "{{ not is_state('lawn_mower.yard_force_400ri','docked') }}"
+      - "{{ trigger.to_state.state != 'unavailable' or is_state('binary_sensor.yard_force_400ri_mowing_window','on') }}"
+    actions:
+      - action: notify.my_phone
+        data:
+          title: Mower needs attention
+          message: >-
+            {{ 'No answer for 15 minutes while it should be mowing.' if trigger.to_state.state == 'unavailable' else 'Not back at the dock yet.' }}
+          data: {tag: mower_problem, channel: Mower problems, ttl: 0, priority: high}
+
+script:
+  mower_set_defaults:
+    alias: Mower - set default values
+    icon: mdi:restore
+    sequence:
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_heavy_rain}
+        data: {value: 2}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_wait_light}
+        data: {value: 6}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_wait_heavy}
+        data: {value: 24}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_wait_irrigation}
+        data: {value: 6}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_max_humidity}
+        data: {value: 75}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_dew_margin}
+        data: {value: 4}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_max_soil}
+        data: {value: 100}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_return_minutes}
+        data: {value: 30}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_rain_amount}
+        data: {value: 0}
+      - action: input_number.set_value
+        target: {entity_id: input_number.mower_rain_gauge}
+        data: {value: "{{ states('sensor.my_total_rain')|float(0) }}"}
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_start_from}
+        data: {time: "14:00:00"}
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_start_until}
+        data: {time: "16:30:00"}
+      - action: input_datetime.set_datetime
+        target: {entity_id: input_datetime.mower_home_by}
+        data: {time: "20:30:00"}
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: [input_datetime.mower_last_rain, input_datetime.mower_last_irrigation, input_datetime.mower_last_mowing]
+        data: {datetime: "2020-01-01 00:00:00"}
+      - action: input_boolean.turn_on
+        target:
+          entity_id: [input_boolean.mower_mon, input_boolean.mower_wed, input_boolean.mower_fri, input_boolean.mower_catch_up]
+      - action: input_boolean.turn_off
+        target:
+          entity_id: [input_boolean.mower_automatic, input_boolean.mower_tue, input_boolean.mower_thu, input_boolean.mower_sat, input_boolean.mower_sun, input_boolean.mower_catch_up_pending]

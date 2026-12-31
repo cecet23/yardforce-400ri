@@ -1,0 +1,17 @@
+{
+  "domain": "yardforce_400ri",
+  "name": "Yard Force 400Ri",
+  "codeowners": [
+    "@cecet23"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "network"
+  ],
+  "documentation": "https://github.com/cecet23/yardforce-400ri",
+  "integration_type": "device",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/cecet23/yardforce-400ri/issues",
+  "requirements": [],
+  "version": "0.9.0"
+}

@@ -1,0 +1,41 @@
+# No weather station? This file fills in the rain, humidity, temperature and
+# dew point sensors used by mower_rules.yaml, from a Home Assistant weather
+# entity. Copy it next to mower_rules.yaml and leave the sensor names there
+# as they are.
+#
+# If yours is not called weather.forecast_home, find and replace that name.
+# The weather entity must use °C.
+# These are values for your area, not for your lawn: a shower can be missed.
+
+template:
+  - sensor:
+      - name: My rain rate
+        unique_id: mower_weather_rain_rate
+        unit_of_measurement: mm/h
+        # not a measurement: 1 while the weather service says it is raining
+        state: >-
+          {{ 1 if states('weather.forecast_home') in
+             ['rainy', 'pouring', 'lightning-rainy', 'snowy', 'snowy-rainy', 'hail'] else 0 }}
+        availability: "{{ has_value('weather.forecast_home') }}"
+      - name: My humidity
+        unique_id: mower_weather_humidity
+        unit_of_measurement: "%"
+        state: "{{ state_attr('weather.forecast_home', 'humidity') }}"
+        availability: "{{ is_number(state_attr('weather.forecast_home', 'humidity')) }}"
+      - name: My temperature
+        unique_id: mower_weather_temperature
+        unit_of_measurement: "°C"
+        state: "{{ state_attr('weather.forecast_home', 'temperature') }}"
+        availability: "{{ is_number(state_attr('weather.forecast_home', 'temperature')) }}"
+      - name: My dew point
+        unique_id: mower_weather_dew_point
+        unit_of_measurement: "°C"
+        # Magnus formula, from temperature and humidity
+        state: >-
+          {% set t = state_attr('weather.forecast_home', 'temperature')|float %}
+          {% set h = [state_attr('weather.forecast_home', 'humidity')|float, 1]|max %}
+          {% set g = log(h / 100) + 17.62 * t / (243.12 + t) %}
+          {{ (243.12 * g / (17.62 - g))|round(1) }}
+        availability: >-
+          {{ is_number(state_attr('weather.forecast_home', 'temperature'))
+             and is_number(state_attr('weather.forecast_home', 'humidity')) }}

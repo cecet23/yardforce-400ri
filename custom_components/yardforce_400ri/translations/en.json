@@ -1,0 +1,210 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Yard Force 400Ri",
+        "description": "How should Home Assistant reach the mower? The README explains both ways.",
+        "menu_options": {
+          "local": "Local, directly with the mower (needs a rule on your router)",
+          "cloud": "Through the manufacturer's cloud (needs an access code)"
+        }
+      },
+      "cloud": {
+        "title": "Yard Force 400Ri",
+        "description": "Start, Stop and Dock commands really reach the mower. Starting it overwrites the schedule set in the app.",
+        "data": {
+          "robot_id": "Robot ID",
+          "login": "Access code",
+          "host": "Server",
+          "port": "Port"
+        },
+        "data_description": {
+          "robot_id": "6 bytes, 12 hex characters. See the README for how to find it.",
+          "login": "The whole login message, starting with 55aa. Keep it secret."
+        }
+      },
+      "local": {
+        "title": "Local connection",
+        "description": "Before going on, add the rules to your router as described in the README.",
+        "data": {
+          "address": "Home Assistant address",
+          "relay": "Keep the CloudHawk app working"
+        },
+        "data_description": {
+          "address": "The address the mower will connect to.",
+          "relay": "Passes messages to the cloud and back."
+        }
+      },
+      "not_found": {
+        "title": "No mower found",
+        "description": "No mower has contacted Home Assistant in 10 minutes. Check the router rules and turn the mower off and on again, then try once more."
+      },
+      "found": {
+        "title": "Mower found",
+        "description": "Mower ID: {robot_id}\n\nIt is normally the mower's Wi-Fi MAC address. Is this your mower? A Wi-Fi extender can make your router show a different first half."
+      }
+    },
+    "error": {
+      "invalid_id": "6 bytes needed (12 hex characters)",
+      "invalid_login": "Invalid code",
+      "login_refused": "The server refused the access code",
+      "cannot_connect": "The server does not answer",
+      "invalid_address": "Not a valid IPv4 address"
+    },
+    "abort": {
+      "already_configured": "Already configured",
+      "port_in_use": "TCP port 33471 is already in use on Home Assistant. Only one mower at a time can use the local connection."
+    },
+    "progress": {
+      "wait": "Turn the mower off and on again, then wait here. It can take a couple of minutes.\n\nYour router must send the mower's connections for 3.71.207.167, port 33471, to {address}."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "running": "Running",
+          "returning_home": "Returning home",
+          "outside_boundary": "Outside boundary",
+          "no_signal": "No signal",
+          "lifted": "Lifted",
+          "tilted": "Tilted",
+          "stuck": "Stuck",
+          "low_battery": "Low battery",
+          "waiting": "Waiting",
+          "spare_time": "Spare time",
+          "close_cover": "Close cover",
+          "charging": "Charging",
+          "cutting": "Cutting",
+          "trapped": "Trapped",
+          "standby": "Standby",
+          "manual_operation": "Manual operation",
+          "turned_over": "Turned over",
+          "m1_brake": "M1 brake",
+          "m2_brake": "M2 brake",
+          "high_temperature": "High temperature",
+          "instant_mowing": "Instant mowing",
+          "pause_mode": "Pause mode",
+          "unknown_code": "Unknown code"
+        }
+      },
+      "battery": {
+        "name": "Battery"
+      },
+      "voltage": {
+        "name": "Battery voltage"
+      },
+      "work_hours": {
+        "name": "Work hours"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_mow_start": {
+        "name": "Last mow start"
+      },
+      "last_mow_end": {
+        "name": "Last mow end"
+      },
+      "last_error": {
+        "name": "Last error",
+        "state": {
+          "low_battery": "Low battery",
+          "no_signal": "No signal",
+          "outside_boundary": "Outside boundary",
+          "stuck": "Stuck",
+          "tilted": "Tilted",
+          "lifted": "Lifted",
+          "m1_brake": "M1 brake",
+          "m2_brake": "M2 brake",
+          "turned_over": "Turned over",
+          "trapped": "Trapped",
+          "unknown_code": "Unknown code"
+        }
+      },
+      "last_error_at": {
+        "name": "Last error time"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging"
+      },
+      "window": {
+        "name": "Mowing window"
+      }
+    },
+    "switch": {
+      "start_allowed": {
+        "name": "Allow start"
+      },
+      "rain_sensor": {
+        "name": "Mower rain sensor"
+      },
+      "edge_cut": {
+        "name": "Edge cut at start"
+      }
+    },
+    "number": {
+      "mowing_time": {
+        "name": "Mowing time"
+      }
+    }
+  },
+  "exceptions": {
+    "start_not_allowed": {
+      "message": "Start blocked: turn on 'Allow start' first"
+    },
+    "too_late": {
+      "message": "Too close to midnight: start tomorrow"
+    },
+    "schedule_mismatch": {
+      "message": "The mower did not store the mowing window: start cancelled"
+    },
+    "not_confirmed": {
+      "message": "No confirmation from the mower: the command may have arrived, check the state before trying again"
+    },
+    "not_connected": {
+      "message": "Mower not connected: command not sent"
+    },
+    "setting_mismatch": {
+      "message": "The mower did not store the setting: nothing has changed"
+    }
+  },
+  "issues": {
+    "window_not_cleared": {
+      "title": "Mowing window still stored in the mower",
+      "description": "The mowing window written by Home Assistant could not be cleared from the mower. Home Assistant keeps retrying. If this message stays, clear the schedule from the CloudHawk app, otherwise the mower may start by itself next week."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Connection",
+        "description": "Local works without the manufacturer's cloud, but needs a rule on your router. See the README before choosing it.",
+        "data": {
+          "connection": "Connect through",
+          "relay": "Keep the CloudHawk app working",
+          "address": "Home Assistant address"
+        },
+        "data_description": {
+          "relay": "Only for the local connection. Passes messages to the cloud and back.",
+          "address": "Only for the local connection. Leave empty to detect it."
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Not a valid IPv4 address",
+      "no_login": "The cloud needs the access code: remove the integration and add it again through the cloud"
+    }
+  },
+  "selector": {
+    "connection": {
+      "options": {
+        "cloud": "Manufacturer's cloud",
+        "local": "Local, directly with the mower"
+      }
+    }
+  }
+}
